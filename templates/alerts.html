@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Security Alerts &mdash; {{ app_name }}{% endblock %}
+{% block page_title %}Real-Time Security Alerts{% endblock %}
+{% block page_subtitle %}SOC notifications triggered by high-risk login telemetry{% endblock %}
+
+{% block topbar_actions %}
+  <form method="POST" action="{{ url_for('alerts.list_alerts') }}">
+    <input type="hidden" name="action" value="mark_all_read" />
+    <button type="submit" class="btn btn-outline btn-sm">Mark All Read</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-header">
+    <div class="card-title">Alert Queue ({{ alerts|length }})</div>
+    <form method="GET" action="{{ url_for('alerts.list_alerts') }}" class="filter-bar">
+      <select name="severity">
+        <option value="all" {% if severity == 'all' %}selected{% endif %}>All Severities</option>
+        <option value="critical" {% if severity == 'critical' %}selected{% endif %}>Critical</option>
+        <option value="high" {% if severity == 'high' %}selected{% endif %}>High</option>
+        <option value="medium" {% if severity == 'medium' %}selected{% endif %}>Medium</option>
+      </select>
+      <select name="status">
+        <option value="all" {% if status == 'all' %}selected{% endif %}>All Statuses</option>
+        <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
+        <option value="acknowledged" {% if status == 'acknowledged' %}selected{% endif %}>Acknowledged</option>
+        <option value="dismissed" {% if status == 'dismissed' %}selected{% endif %}>Dismissed</option>
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    </form>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    {% for alert in alerts %}
+      <div class="alert-item {% if not alert.is_read %}unread{% endif %}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:0.95rem;">{{ alert.title }}</strong>
+              <span class="badge badge-{{ alert.severity }}">{{ alert.severity }}</span>
+              <span class="badge badge-{{ alert.status }}">{{ alert.status }}</span>
+              {% if not alert.is_read %}
+                <span class="badge badge-danger">Unread</span>
+              {% endif %}
+            </div>
+            <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:6px;">{{ alert.message }}</p>
+            <div style="font-size:0.76rem;color:var(--text-muted);margin-top:6px;">
+              Alert #{{ alert.id }} &bull; {{ alert.created_at }} UTC &bull; Channel: {{ alert.channel }}
+            </div>
+          </div>
+
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            {% if not alert.is_read %}
+            <form method="POST" action="{{ url_for('alerts.list_alerts') }}">
+              <input type="hidden" name="alert_id" value="{{ alert.id }}" />
+              <input type="hidden" name="action" value="read" />
+              <button type="submit" class="btn btn-outline btn-sm">Mark Read</button>
+            </form>
+            {% endif %}
+            {% if alert.status == 'active' %}
+            <form method="POST" action="{{ url_for('alerts.list_alerts') }}">
+              <input type="hidden" name="alert_id" value="{{ alert.id }}" />
+              <input type="hidden" name="action" value="acknowledge" />
+              <button type="submit" class="btn btn-success btn-sm">Acknowledge</button>
+            </form>
+            <form method="POST" action="{{ url_for('alerts.list_alerts') }}">
+              <input type="hidden" name="alert_id" value="{{ alert.id }}" />
+              <input type="hidden" name="action" value="dismiss" />
+              <button type="submit" class="btn btn-outline btn-sm">Dismiss</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% else %}
+      <div style="color:var(--text-muted);">No alerts found for selected filter.</div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Suspicious Activity &mdash; {{ app_name }}{% endblock %}
+{% block page_title %}Suspicious Activity &amp; Incident Triage{% endblock %}
+{% block page_subtitle %}Review flagged anomalies, investigate root causes, and contain compromised accounts{% endblock %}
+
+{% block content %}
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Incidents</div>
+    <div class="kpi-value">{{ counts.total or 0 }}</div>
+  </div>
+  <div class="kpi-card danger">
+    <div class="kpi-label">Open Triage</div>
+    <div class="kpi-value">{{ counts.open_count or 0 }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Investigating</div>
+    <div class="kpi-value">{{ counts.investigating_count or 0 }}</div>
+  </div>
+  <div class="kpi-card danger">
+    <div class="kpi-label">Critical Unresolved</div>
+    <div class="kpi-value">{{ counts.critical_open or 0 }}</div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <div class="card-title">Detected Anomalies</div>
+    <form method="GET" action="{{ url_for('suspicious.list_suspicious') }}" class="filter-bar">
+      <select name="severity">
+        <option value="all" {% if severity == 'all' %}selected{% endif %}>All Severities</option>
+        <option value="critical" {% if severity == 'critical' %}selected{% endif %}>Critical</option>
+        <option value="high" {% if severity == 'high' %}selected{% endif %}>High</option>
+        <option value="medium" {% if severity == 'medium' %}selected{% endif %}>Medium</option>
+        <option value="low" {% if severity == 'low' %}selected{% endif %}>Low</option>
+      </select>
+      <select name="status">
+        <option value="all" {% if status == 'all' %}selected{% endif %}>All States</option>
+        <option value="open" {% if status == 'open' %}selected{% endif %}>Open</option>
+        <option value="investigating" {% if status == 'investigating' %}selected{% endif %}>Investigating</option>
+        <option value="resolved" {% if status == 'resolved' %}selected{% endif %}>Resolved</option>
+        <option value="false_positive" {% if status == 'false_positive' %}selected{% endif %}>False Positive</option>
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    </form>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Detected (UTC)</th>
+          <th>Identity / Source</th>
+          <th>Rule &amp; Description</th>
+          <th>Severity / Score</th>
+          <th>Workflow Status</th>
+          <th>Response Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inc in incidents %}
+        <tr>
+          <td class="mono">#{{ inc.id }}</td>
+          <td class="mono" style="font-size:0.78rem;">{{ inc.created_at }}</td>
+          <td>
+            <strong>{{ inc.username }}</strong><br>
+            <span class="mono" style="font-size:0.76rem;color:var(--text-muted);">{{ inc.ip_address }}</span><br>
+            <span style="font-size:0.76rem;color:var(--text-secondary);">{{ inc.location }}</span>
+          </td>
+          <td style="max-width:340px;">
+            <strong>{{ inc.rule_name }}</strong>
+            <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:3px;">{{ inc.description }}</div>
+          </td>
+          <td>
+            <span class="badge badge-{{ inc.severity }}">{{ inc.severity }}</span>
+            <div style="font-size:0.78rem;margin-top:4px;">Score: <strong>{{ inc.risk_score }}</strong></div>
+          </td>
+          <td>
+            <span class="badge badge-{{ inc.status }}">{{ inc.status.replace('_', ' ') }}</span>
+            {% if inc.resolved_by %}
+              <div style="font-size:0.73rem;color:var(--text-muted);margin-top:4px;">by {{ inc.resolved_by }}</div>
+            {% endif %}
+          </td>
+          <td>
+            <form method="POST" action="{{ url_for('suspicious.list_suspicious') }}" style="display:flex;flex-direction:column;gap:6px;min-width:165px;">
+              <input type="hidden" name="suspicious_id" value="{{ inc.id }}" />
+              <select name="status" style="padding:5px 8px;font-size:0.78rem;">
+                <option value="open" {% if inc.status == 'open' %}selected{% endif %}>Open</option>
+                <option value="investigating" {% if inc.status == 'investigating' %}selected{% endif %}>Investigating</option>
+                <option value="resolved" {% if inc.status == 'resolved' %}selected{% endif %}>Resolved</option>
+                <option value="false_positive" {% if inc.status == 'false_positive' %}selected{% endif %}>False Positive</option>
+              </select>
+              {% if inc.user_id %}
+              <label style="font-size:0.75rem;color:#fca5a5;display:flex;align-items:center;gap:5px;">
+                <input type="checkbox" name="lock_user" value="1" style="width:auto;" /> Lock User Account
+              </label>
+              {% endif %}
+              <button type="submit" class="btn btn-outline btn-sm">Update</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="color:var(--text-muted);">No suspicious incidents matching filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="CloudGuard Logo" />
+        <div>
+          <div class="brand-title">CloudGuard</div>
+          <div class="brand-sub">IAM Telemetry SOC</div>
+        </div>
+      </div>
+
+      {% if g.user and g.user.role in ('admin', 'analyst') %}
+      <div class="nav-section-label">Security Operations</div>
+      <ul class="nav-list">
+        <li>
+          <a class="nav-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}" href="{{ url_for('dashboard.index') }}">
+            <span>Dashboard</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-link {% if request.endpoint == 'logs.view_logs' %}active{% endif %}" href="{{ url_for('logs.view_logs') }}">
+            <span>Login Logs</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-link {% if request.endpoint == 'suspicious.list_suspicious' %}active{% endif %}" href="{{ url_for('suspicious.list_suspicious') }}">
+            <span>Suspicious Activity</span>
+            {% if open_incidents_count > 0 %}
+              <span class="nav-badge warn">{{ open_incidents_count }}</span>
+            {% endif %}
+          </a>
+        </li>
+        <li>
+          <a class="nav-link {% if request.endpoint == 'alerts.list_alerts' %}active{% endif %}" href="{{ url_for('alerts.list_alerts') }}">
+            <span>Alerts</span>
+            {% if unread_alerts_count > 0 %}
+              <span class="nav-badge">{{ unread_alerts_count }}</span>
+            {% endif %}
+          </a>
+        </li>
+        <li>
+          <a class="nav-link {% if request.endpoint == 'users.list_users' %}active{% endif %}" href="{{ url_for('users.list_users') }}">
+            <span>Cloud Identities</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-link {% if request.endpoint == 'reports.view_reports' %}active{% endif %}" href="{{ url_for('reports.view_reports') }}">
+            <span>Reports &amp; Audit</span>
+          </a>
+        </li>
+        {% if g.user.role == 'admin' %}
+        <li>
+          <a class="nav-link {% if request.endpoint == 'settings.manage_settings' %}active{% endif %}" href="{{ url_for('settings.manage_settings') }}">
+            <span>Detection Settings</span>
+          </a>
+        </li>
+        {% endif %}
+      </ul>
+      {% endif %}
+
+      <div class="nav-section-label">My Account</div>
+      <ul class="nav-list">
+        <li>
+          <a class="nav-link {% if request.endpoint == 'auth.login_history' %}active{% endif %}" href="{{ url_for('auth.login_history') }}">
+            <span>Login History</span>
+          </a>
+        </li>
+        <li>
+          <a class="nav-link {% if request.endpoint == 'auth.account_security' %}active{% endif %}" href="{{ url_for('auth.account_security') }}">
+            <span>Account Security</span>
+          </a>
+        </li>
+      </ul>
+
+      {% if g.user %}
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div class="user-avatar">{{ g.user.full_name[0]|upper }}</div>
+          <div class="user-meta">
+            <div class="user-name">{{ g.user.full_name }}</div>
+            <div class="user-role">{{ g.user.role }} &bull; @{{ g.user.username }}</div>
+          </div>
+        </div>
+        <a href="{{ url_for('auth.logout') }}" class="btn btn-outline btn-sm">Sign Out</a>
+      </div>
+      {% endif %}
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div>
+          <h1 class="page-title">{% block page_title %}Cloud Monitoring{% endblock %}</h1>
+          <div class="page-subtitle">{% block page_subtitle %}Real-time identity &amp; authentication telemetry{% endblock %}</div>
+        </div>
+        <div class="topbar-actions">
+          {% block topbar_actions %}{% endblock %}
+        </div>
+      </header>
+
+      <main class="content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack">
+              {% for category, message in messages %}
+                <div class="flash flash-{{ category }}">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

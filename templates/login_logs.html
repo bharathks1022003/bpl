@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Login Logs &mdash; {{ app_name }}{% endblock %}
+{% block page_title %}Cloud Login Telemetry Logs{% endblock %}
+{% block page_subtitle %}Searchable audit trail of all cloud authentication attempts{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ url_for('reports.export_csv', days=30) }}" class="btn btn-outline btn-sm">Export 30d CSV</a>
+{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-header">
+    <div class="card-title">Log Explorer ({{ logs|length }} shown)</div>
+    <form method="GET" action="{{ url_for('logs.view_logs') }}" class="filter-bar">
+      <input type="text" id="quickLogFilter" name="q" value="{{ search }}" placeholder="Search user, IP, location, device..." />
+      <select name="status">
+        <option value="all" {% if status == 'all' %}selected{% endif %}>All Statuses</option>
+        <option value="success" {% if status == 'success' %}selected{% endif %}>Success</option>
+        <option value="failed" {% if status == 'failed' %}selected{% endif %}>Failed</option>
+        <option value="blocked" {% if status == 'blocked' %}selected{% endif %}>Blocked</option>
+      </select>
+      <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;color:var(--text-secondary);">
+        <input type="checkbox" name="suspicious" value="1" {% if suspicious_only %}checked{% endif %} style="width:auto;" /> Suspicious Only
+      </label>
+      <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+    </form>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Timestamp (UTC)</th>
+          <th>Username</th>
+          <th>IP Address</th>
+          <th>Location</th>
+          <th>Device &amp; Agent</th>
+          <th>Auth</th>
+          <th>Status</th>
+          <th>Risk</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody id="logsTableBody">
+        {% for log in logs %}
+        <tr>
+          <td class="mono">#{{ log.id }}</td>
+          <td class="mono" style="font-size:0.78rem;">{{ log.created_at }}</td>
+          <td><strong>{{ log.username }}</strong></td>
+          <td class="mono">{{ log.ip_address }}</td>
+          <td>{{ log.location }} ({{ log.country_code }})</td>
+          <td>{{ log.device }}<br><span style="font-size:0.75rem;color:var(--text-muted);">{{ log.browser }} / {{ log.os }}</span></td>
+          <td><span class="badge badge-neutral">{{ log.auth_method }}</span></td>
+          <td><span class="badge badge-{{ log.status }}">{{ log.status }}</span></td>
+          <td>
+            <strong style="color:{% if log.risk_score >= 70 %}#fca5a5{% elif log.risk_score >= 40 %}#fcd34d{% else %}#6ee7b7{% endif %};">
+              {{ log.risk_score }}
+            </strong>
+            {% if log.is_suspicious %}
+              <span class="badge badge-high">Flagged</span>
+            {% endif %}
+          </td>
+          <td style="font-size:0.8rem;color:var(--text-secondary);">{{ log.failure_reason or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" style="color:var(--text-muted);">No matching login events found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/logs.js') }}"></script>
+{% endblock %}

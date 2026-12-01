@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Account Security &mdash; {{ app_name }}{% endblock %}
+{% block page_title %}Account Security Posture{% endblock %}
+{% block page_subtitle %}Manage multi-factor authentication, trusted IPs, and password credentials{% endblock %}
+
+{% block content %}
+<section class="two-col">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Current Session &amp; MFA Protection</div>
+      {% if g.user.mfa_enabled %}
+        <span class="badge badge-success">MFA Protected</span>
+      {% else %}
+        <span class="badge badge-warning">MFA Disabled</span>
+      {% endif %}
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;font-size:0.88rem;">
+      <div><strong>Identity:</strong> {{ g.user.full_name }} (<span class="mono">@{{ g.user.username }}</span>)</div>
+      <div><strong>Department:</strong> {{ g.user.department }}</div>
+      <div><strong>Current Session IP:</strong> <span class="mono">{{ current_ip }}</span> ({{ current_location }})</div>
+      <div><strong>Account Status:</strong> <span class="badge badge-{{ g.user.status }}">{{ g.user.status }}</span></div>
+
+      <form method="POST" action="{{ url_for('auth.account_security') }}" style="margin-top:8px;">
+        <input type="hidden" name="action" value="toggle_mfa" />
+        {% if g.user.mfa_enabled %}
+          <button type="submit" class="btn btn-danger">Disable Multi-Factor Authentication</button>
+        {% else %}
+          <button type="submit" class="btn btn-primary">Enable Multi-Factor Authentication</button>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Trusted IP Allowlist</div>
+    </div>
+    <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:12px;">
+      Logins from IPs listed below avoid untrusted-IP risk penalties. Separate multiple IPs with commas.
+    </p>
+    <form method="POST" action="{{ url_for('auth.account_security') }}" style="display:flex;flex-direction:column;gap:12px;">
+      <input type="hidden" name="action" value="update_trusted_ips" />
+      <div class="form-group">
+        <label>Trusted IPv4 / IPv6 Addresses</label>
+        <input type="text" name="trusted_ips" value="{{ g.user.trusted_ips }}" placeholder="10.24.0.10, 192.168.1.50" />
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        {% for ip in trusted_list %}
+          <span class="badge badge-neutral mono">{{ ip }}</span>
+        {% else %}
+          <span style="font-size:0.8rem;color:var(--text-muted);">No trusted IPs configured yet.</span>
+        {% endfor %}
+      </div>
+      <div>
+        <button type="submit" class="btn btn-outline">Save Trusted IPs</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section class="two-col">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Update Password</div>
+    </div>
+    <form method="POST" action="{{ url_for('auth.account_security') }}" style="display:flex;flex-direction:column;gap:12px;">
+      <input type="hidden" name="action" value="change_password" />
+      <div class="form-group">
+        <label>Current Password</label>
+        <input type="password" name="current_password" required />
+      </div>
+      <div class="form-group">
+        <label>New Password (min 8 chars)</label>
+        <input type="password" name="new_password" minlength="8" required />
+      </div>
+      <div class="form-group">
+        <label>Confirm New Password</label>
+        <input type="password" name="confirm_password" minlength="8" required />
+      </div>
+      <div>
+        <button type="submit" class="btn btn-primary">Change Password</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Personal Security Notifications</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      {% for alert in recent_alerts %}
+        <div class="alert-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:0.86rem;">{{ alert.title }}</strong>
+            <span class="badge badge-{{ alert.severity }}">{{ alert.severity }}</span>
+          </div>
+          <div style="font-size:0.8rem;color:var(--text-secondary);">{{ alert.message }}</div>
+          <div style="font-size:0.74rem;color:var(--text-muted);">{{ alert.created_at }} UTC</div>
+        </div>
+      {% else %}
+        <div style="color:var(--text-muted);font-size:0.85rem;">No security alerts triggered for your account.</div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

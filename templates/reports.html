@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Security Reports &mdash; {{ app_name }}{% endblock %}
+{% block page_title %}Security Audit Reports &amp; Analytics{% endblock %}
+{% block page_subtitle %}Aggregated login compliance metrics, geo distribution, and exportable audit trails{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ url_for('reports.export_csv', days=days) }}" class="btn btn-primary btn-sm">Download CSV ({{ days }}d)</a>
+  <a href="{{ url_for('reports.export_json', days=days) }}" class="btn btn-outline btn-sm">Export JSON</a>
+{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-header">
+    <div class="card-title">Reporting Window: Last {{ days }} Days</div>
+    <form method="GET" action="{{ url_for('reports.view_reports') }}" class="filter-bar">
+      <select name="days" onchange="this.form.submit()">
+        <option value="7" {% if days == 7 %}selected{% endif %}>Last 7 Days</option>
+        <option value="14" {% if days == 14 %}selected{% endif %}>Last 14 Days</option>
+        <option value="30" {% if days == 30 %}selected{% endif %}>Last 30 Days</option>
+        <option value="90" {% if days == 90 %}selected{% endif %}>Last 90 Days</option>
+      </select>
+    </form>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Authentications</div>
+      <div class="kpi-value">{{ summary.totals.total_logins or 0 }}</div>
+    </div>
+    <div class="kpi-card success">
+      <div class="kpi-label">Successful Logins</div>
+      <div class="kpi-value">{{ summary.totals.success_count or 0 }}</div>
+    </div>
+    <div class="kpi-card danger">
+      <div class="kpi-label">Failed / Blocked</div>
+      <div class="kpi-value">{{ (summary.totals.failed_count or 0) + (summary.totals.blocked_count or 0) }}</div>
+    </div>
+    <div class="kpi-card danger">
+      <div class="kpi-label">Suspicious Rate</div>
+      <div class="kpi-value">
+        {% set total = summary.totals.total_logins or 0 %}
+        {% if total > 0 %}
+          {{ ((summary.totals.suspicious_count or 0) * 100 / total) | round(1) }}%
+        {% else %}
+          0%
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="two-col">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Top Authentication Locations</div>
+    </div>
+    <div class="chart-box">
+      <canvas id="locationsChartCanvas"></canvas>
+    </div>
+    <script id="locationsData" type="application/json">{{ summary.top_locations | tojson }}</script>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Triggered Detection Rules</div>
+    </div>
+    <div class="chart-box">
+      <canvas id="rulesChartCanvas"></canvas>
+    </div>
+    <script id="rulesData" type="application/json">{{ summary.rule_breakdown | tojson }}</script>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <div class="card-title">Top Risky Identities ({{ days }}d)</div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Total Attempts</th>
+          <th>Suspicious Events</th>
+          <th>Max Risk Score</th>
+          <th>Average Risk</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in summary.top_risky_users %}
+        <tr>
+          <td><strong>{{ row.username }}</strong></td>
+          <td>{{ row.attempts }}</td>
+          <td>
+            {% if row.suspicious_events > 0 %}
+              <span class="badge badge-high">{{ row.suspicious_events }}</span>
+            {% else %}
+              0
+            {% endif %}
+          </td>
+          <td><strong>{{ row.max_risk }}</strong></td>
+          <td>{{ row.avg_risk }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" style="color:var(--text-muted);">No user telemetry in selected window.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/reports.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}My Login History &mdash; {{ app_name }}{% endblock %}
+{% block page_title %}Personal Login History{% endblock %}
+{% block page_subtitle %}Audit every sign-in attempt on your cloud identity (@{{ g.user.username }}){% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ url_for('auth.account_security') }}" class="btn btn-outline btn-sm">Account Security</a>
+{% endblock %}
+
+{% block content %}
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Sign-Ins</div>
+    <div class="kpi-value">{{ stats.total or 0 }}</div>
+  </div>
+  <div class="kpi-card success">
+    <div class="kpi-label">Verified Success</div>
+    <div class="kpi-value">{{ stats.success_count or 0 }}</div>
+  </div>
+  <div class="kpi-card danger">
+    <div class="kpi-label">Failed / Blocked</div>
+    <div class="kpi-value">{{ stats.failed_count or 0 }}</div>
+  </div>
+  <div class="kpi-card danger">
+    <div class="kpi-label">Flagged Unusual</div>
+    <div class="kpi-value">{{ stats.suspicious_count or 0 }}</div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <div class="card-title">Recent Activity Timeline</div>
+    <form method="GET" action="{{ url_for('auth.login_history') }}" class="filter-bar">
+      <select name="status" onchange="this.form.submit()">
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Events</option>
+        <option value="success" {% if status_filter == 'success' %}selected{% endif %}>Success Only</option>
+        <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>Failed Only</option>
+        <option value="blocked" {% if status_filter == 'blocked' %}selected{% endif %}>Blocked Only</option>
+      </select>
+    </form>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>Source IP</th>
+          <th>Location</th>
+          <th>Device &amp; Browser</th>
+          <th>Method</th>
+          <th>Status</th>
+          <th>Risk Score</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="mono" style="font-size:0.78rem;">{{ log.created_at }}</td>
+          <td class="mono">{{ log.ip_address }}</td>
+          <td>{{ log.location }}</td>
+          <td>{{ log.device }} &bull; {{ log.browser }} ({{ log.os }})</td>
+          <td><span class="badge badge-neutral">{{ log.auth_method }}</span></td>
+          <td><span class="badge badge-{{ log.status }}">{{ log.status }}</span></td>
+          <td>
+            <strong>{{ log.risk_score }}</strong>
+            {% if log.is_suspicious %}
+              <span class="badge badge-high">Unusual</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="color:var(--text-muted);">No login history found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

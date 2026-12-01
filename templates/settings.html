@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Detection Settings &mdash; {{ app_name }}{% endblock %}
+{% block page_title %}Detection Engine &amp; Policy Settings{% endblock %}
+{% block page_subtitle %}Configure anomaly thresholds, automated containment, and alert routing{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-header">
+    <div class="card-title">Security Policy Configuration</div>
+  </div>
+
+  <form method="POST" action="{{ url_for('settings.manage_settings') }}" style="display:flex;flex-direction:column;gap:18px;">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Max Failed Attempts (Brute Force Threshold)</label>
+        <input type="number" name="max_failed_attempts" min="2" max="20" value="{{ settings.max_failed_attempts }}" required />
+      </div>
+      <div class="form-group">
+        <label>Failed Attempt Window (Minutes)</label>
+        <input type="number" name="failed_window_minutes" min="1" max="120" value="{{ settings.failed_window_minutes }}" required />
+      </div>
+      <div class="form-group">
+        <label>High-Risk Alert Threshold (0-100)</label>
+        <input type="number" name="high_risk_threshold" min="20" max="100" value="{{ settings.high_risk_threshold }}" required />
+      </div>
+      <div class="form-group">
+        <label>Off-Hours Start (UTC Hour 0-23)</label>
+        <input type="number" name="off_hours_start" min="0" max="23" value="{{ settings.off_hours_start }}" required />
+      </div>
+      <div class="form-group">
+        <label>Off-Hours End (UTC Hour 0-23)</label>
+        <input type="number" name="off_hours_end" min="0" max="23" value="{{ settings.off_hours_end }}" required />
+      </div>
+      <div class="form-group">
+        <label>Log Retention (Days)</label>
+        <input type="number" name="retention_days" min="7" max="365" value="{{ settings.retention_days }}" required />
+      </div>
+      <div class="form-group">
+        <label>SOC Notification Email</label>
+        <input type="email" name="alert_email" value="{{ settings.alert_email }}" required />
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--bg-body);border:1px solid var(--border-subtle);border-radius:8px;">
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+        <input type="checkbox" name="auto_lock_on_brute_force" style="width:auto;" {% if settings.auto_lock_on_brute_force == '1' %}checked{% endif %} />
+        <span><strong>Auto-Lock Account on Brute Force:</strong> Automatically lock targeted accounts when failed attempts exceed threshold.</span>
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+        <input type="checkbox" name="impossible_travel_enabled" style="width:auto;" {% if settings.impossible_travel_enabled == '1' %}checked{% endif %} />
+        <span><strong>Impossible Travel Detection:</strong> Flag logins from different countries occurring within 2 hours.</span>
+      </label>
+    </div>
+
+    <div>
+      <button type="submit" class="btn btn-primary">Save Security Policy</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <div class="card-title">Active Rule Parameters Reference</div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Setting Key</th>
+          <th>Current Value</th>
+          <th>Description</th>
+          <th>Last Updated (UTC)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in settings_rows %}
+        <tr>
+          <td class="mono">{{ r.setting_key }}</td>
+          <td><strong>{{ r.setting_value }}</strong></td>
+          <td style="color:var(--text-secondary);">{{ r.description }}</td>
+          <td class="mono" style="font-size:0.78rem;">{{ r.updated_at }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

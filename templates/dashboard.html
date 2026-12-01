@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}SOC Dashboard &mdash; {{ app_name }}{% endblock %}
+{% block page_title %}Security Operations Dashboard{% endblock %}
+{% block page_subtitle %}Live cloud login telemetry, risk scoring, and active incident response{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ url_for('reports.export_csv', days=7) }}" class="btn btn-outline btn-sm">Export 7d CSV</a>
+  <a href="{{ url_for('alerts.list_alerts') }}" class="btn btn-primary btn-sm">View Alerts ({{ kpi.unread_alerts }})</a>
+{% endblock %}
+
+{% block content %}
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Login Events</div>
+    <div class="kpi-value">{{ kpi.total_logs }}</div>
+    <div class="kpi-foot">{{ kpi.success_logs }} succeeded &bull; {{ kpi.failed_logs }} failed/blocked</div>
+  </div>
+  <div class="kpi-card success">
+    <div class="kpi-label">Monitored Identities</div>
+    <div class="kpi-value">{{ kpi.total_users }}</div>
+    <div class="kpi-foot">{{ kpi.locked_users }} locked account(s)</div>
+  </div>
+  <div class="kpi-card danger">
+    <div class="kpi-label">Open Suspicious Events</div>
+    <div class="kpi-value">{{ kpi.open_threats }}</div>
+    <div class="kpi-foot">Flagged by detection engine</div>
+  </div>
+  <div class="kpi-card danger">
+    <div class="kpi-label">Unread Active Alerts</div>
+    <div class="kpi-value">{{ kpi.unread_alerts }}</div>
+    <div class="kpi-foot">Avg 7d Risk Score: {{ summary.totals.avg_risk or 0 }}</div>
+  </div>
+</section>
+
+<section class="dashboard-split">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">7-Day Authentication Trend</div>
+        <div style="font-size:0.78rem;color:var(--text-secondary);">
+          <span style="color:#10b981;">&#9679; Success</span> &nbsp;
+          <span style="color:#ef4444;">&#9679; Failed/Blocked</span> &nbsp;
+          <span style="color:#f59e0b;">&#9679; Suspicious</span>
+        </div>
+      </div>
+      <a href="{{ url_for('reports.view_reports') }}" class="btn btn-outline btn-sm">Full Analytics</a>
+    </div>
+    <div class="chart-box">
+      <canvas id="loginTrendCanvas"></canvas>
+    </div>
+    <script id="trendSeriesData" type="application/json">{{ summary.daily_series | tojson }}</script>
+  </div>
+
+  <div class="card sim-panel">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Live Event Simulator</div>
+        <div style="font-size:0.78rem;color:var(--text-secondary);">Inject a cloud login event to test detection rules</div>
+      </div>
+    </div>
+    <form id="simulateLoginForm" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Target Identity</label>
+          <select name="username">
+            {% for u in all_users %}
+              <option value="{{ u.username }}">{{ u.username }} ({{ u.full_name }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select name="status">
+            <option value="success">Success</option>
+            <option value="failed">Failed</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Source IP</label>
+          <input type="text" name="ip_address" value="185.220.101.99" required />
+        </div>
+        <div class="form-group">
+          <label>Location</label>
+          <input type="text" name="location" value="Tokyo, JP" required />
+        </div>
+        <div class="form-group">
+          <label>Country</label>
+          <input type="text" name="country_code" value="JP" maxlength="2" required />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">Simulate Cloud Sign-In</button>
+      <div id="simulateResult" style="font-size:0.82rem;color:var(--text-secondary);min-height:22px;"></div>
+    </form>
+  </div>
+</section>
+
+<section class="two-col">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Recent Suspicious Detections</div>
+      <a href="{{ url_for('suspicious.list_suspicious') }}" class="btn btn-outline btn-sm">Investigate All</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Rule Triggered</th>
+            <th>Severity</th>
+            <th>Risk</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inc in recent_suspicious %}
+          <tr>
+            <td><strong>{{ inc.username }}</strong><br><span style="font-size:0.75rem;color:var(--text-muted);" class="mono">{{ inc.ip_address }}</span></td>
+            <td>{{ inc.rule_name }}</td>
+            <td><span class="badge badge-{{ inc.severity }}">{{ inc.severity }}</span></td>
+            <td><strong>{{ inc.risk_score }}</strong></td>
+            <td><span class="badge badge-{{ inc.status }}">{{ inc.status }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="color:var(--text-muted);">No suspicious detections yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Active Security Alerts</div>
+      <a href="{{ url_for('alerts.list_alerts') }}" class="btn btn-outline btn-sm">Manage Alerts</a>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      {% for alert in recent_alerts %}
+        <div class="alert-item {% if not alert.is_read %}unread{% endif %}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="font-size:0.88rem;">{{ alert.title }}</strong>
+            <span class="badge badge-{{ alert.severity }}">{{ alert.severity }}</span>
+          </div>
+          <div style="font-size:0.81rem;color:var(--text-secondary);">{{ alert.message }}</div>
+          <div style="font-size:0.74rem;color:var(--text-muted);">{{ alert.created_at }} UTC &bull; Channel: {{ alert.channel }}</div>
+        </div>
+      {% else %}
+        <div style="color:var(--text-muted);font-size:0.86rem;">No active alerts.</div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <div class="card-title">Latest Cloud Login Stream</div>
+    <a href="{{ url_for('logs.view_logs') }}" class="btn btn-outline btn-sm">Open Full Log Explorer</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>Identity</th>
+          <th>Source IP</th>
+          <th>Location</th>
+          <th>Device / Browser</th>
+          <th>Status</th>
+          <th>Risk Score</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in recent_logs %}
+        <tr>
+          <td class="mono" style="font-size:0.78rem;">{{ log.created_at }}</td>
+          <td><strong>{{ log.username }}</strong></td>
+          <td class="mono">{{ log.ip_address }}</td>
+          <td>{{ log.location }}</td>
+          <td>{{ log.device }} &bull; {{ log.browser }}</td>
+          <td><span class="badge badge-{{ log.status }}">{{ log.status }}</span></td>
+          <td>
+            <span class="risk-meter">
+              <span class="risk-meter-fill" style="width:{{ log.risk_score }}%;background:{% if log.risk_score >= 70 %}#ef4444{% elif log.risk_score >= 40 %}#f59e0b{% else %}#10b981{% endif %};"></span>
+            </span>
+            <strong>{{ log.risk_score }}</strong>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}
